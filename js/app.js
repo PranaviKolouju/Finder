@@ -67,17 +67,7 @@
   }
   function refreshRooms() {
     const p = place(modal.id), draft = modal.draft;
-    for (const name of ['start', 'end']) {
-      const options = D.reservationTimes(p, name, draft.start);
-      if (draft[name] && !options.includes(draft[name])) draft[name] = '';
-      const picker = dialog.querySelector(`.time-picker[data-name="${name}"]`);
-      const current = [...picker.querySelectorAll('[data-time-value]')].map(option => option.dataset.timeValue).filter(Boolean);
-      if (current.join(',') !== options.join(',') || picker.querySelector('input').value !== draft[name]) {
-        const focused = picker.contains(document.activeElement);
-        picker.outerHTML = Finder.timePicker.render(name, name === 'start' ? 'Start' : 'End', draft[name], 'booking', true, options);
-        if (focused) dialog.querySelector(`.time-picker[data-name="${name}"] .time-trigger`).focus({ preventScroll: true });
-      }
-    }
+    Finder.timePicker.sync(dialog.querySelector('#reservation-form'), draft, p);
     const ready = D.meetingReady(draft);
     const rooms = ready && D.openDuring(p, draft.start, draft.end) ? p.rooms.filter(room => D.roomMatches(room, draft, store.state.bookings)) : [];
     if (!rooms.some(room => room.id === draft.roomId)) draft.roomId = '';
@@ -185,7 +175,13 @@
     if (el.closest('#reservation-form')) { readReservation(); refreshRooms(); }
     if (el.closest('#filter-form')) {
       state.draft = readFilters(el.form);
+      Finder.timePicker.sync(el.form, state.draft);
     }
+  });
+  document.addEventListener('time-picker-open', event => {
+    const form = event.target.closest('form');
+    if (form.id === 'reservation-form') { readReservation(); refreshRooms(); }
+    if (form.id === 'filter-form') { state.draft = readFilters(form); Finder.timePicker.sync(form, state.draft); }
   });
   document.addEventListener('input', event => {
     if (event.target.id === 'place-search') {
@@ -198,6 +194,7 @@
     if (event.target.id === 'filter-form') {
       event.preventDefault();
       state.draft = readFilters(event.target);
+      Finder.timePicker.sync(event.target, state.draft);
       if (state.draft.date && (state.draft.date < D.dateToday() || !D.isThisWeek(state.draft.date))) return;
       const error = D.filterError(state.draft);
       if (error) { app.querySelector('#filter-error').textContent = error; return; }

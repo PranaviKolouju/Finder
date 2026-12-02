@@ -3,7 +3,6 @@ Finder.domain = (() => {
   const emptyFilters = () => ({ date: '', group: '', type: '', start: '', end: '', noise: '', travel: '', amenities: [] });
   const minutes = time => time ? Number(time.split(':')[0]) * 60 + Number(time.split(':')[1]) : null;
   function filterError(f) {
-    if (Boolean(f.start) !== Boolean(f.end)) return 'Choose both a start and an end time.';
     if (f.start && minutes(f.end) === minutes(f.start)) return 'Choose different start and end times.';
     return '';
   }
@@ -17,14 +16,21 @@ Finder.domain = (() => {
     return [-1440, 0, 1440].some(offset =>
       visitStart >= opening + offset && visitEnd <= closing + offset);
   }
-  function reservationTimes(place, name, start = '') {
+  function timeNotPassed(time, date = '') {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const selectedDate = date || today;
+    if (selectedDate !== today) return selectedDate > today;
+    return minutes(time) >= now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000;
+  }
+  function reservationTimes(place, name, start = '', date = '') {
     const opening = Math.round(place.open * 60);
     let closing = Math.round(place.close * 60);
     if (closing <= opening) closing += 1440;
     const choices = [];
     for (let value = opening + (name === 'end' ? 30 : 0); value <= closing - (name === 'start' ? 30 : 0); value += 30) {
       const time = `${String(Math.floor(value / 60) % 24).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
-      if (name !== 'end' || !start || (start !== time && openDuring(place, start, time))) choices.push(time);
+      if (timeNotPassed(time, date) && (name !== 'end' || !start || (start !== time && openDuring(place, start, time)))) choices.push(time);
     }
     return choices;
   }
@@ -35,7 +41,9 @@ Finder.domain = (() => {
       && (!f.noise || place.noise === f.noise)
       && (!f.travel || (place.travelMode || 'walk') === f.travel)
       && f.amenities.every(a => place.amenities.includes(a))
-      && (!f.start || openDuring(place, f.start, f.end));
+      && (f.start && f.end ? openDuring(place, f.start, f.end)
+        : f.start ? reservationTimes(place, 'start', '', f.date).includes(f.start)
+        : f.end ? reservationTimes(place, 'end', '', f.date).includes(f.end) : true);
   }
   const timeLabel = value => { const [rawHour, m] = value.split(':').map(Number); const h = rawHour % 24; return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
   const hoursLabel = hour => timeLabel(`${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`);
@@ -101,7 +109,7 @@ Finder.domain = (() => {
     return roomAvailableDuring(room, date, start, slotEnd(start), bookings);
   }
   function meetingReady(criteria) {
-    return Boolean(criteria.date && criteria.date >= dateToday() && isThisWeek(criteria.date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(criteria.start || '') && /^([01]\d|2[0-3]):[0-5]\d$/.test(criteria.end || '') && criteria.start !== criteria.end);
+    return Boolean(criteria.date && criteria.date >= dateToday() && isThisWeek(criteria.date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(criteria.start || '') && /^([01]\d|2[0-3]):[0-5]\d$/.test(criteria.end || '') && criteria.start !== criteria.end && timeNotPassed(criteria.start, criteria.date));
   }
-  return { reservationTimes, emptyFilters, minutes, filterError, openDuring, matches, timeLabel, hoursLabel, slotEnd, groupOptions, groupValue, groupLabel, travelLabel, rating, escape, dateToday, weekDates, isThisWeek, dateLabel, bookingEnd, roomWindows, roomAvailableDuring, roomHasAmenity, roomMatches, available, meetingReady };
+  return { timeNotPassed, reservationTimes, emptyFilters, minutes, filterError, openDuring, matches, timeLabel, hoursLabel, slotEnd, groupOptions, groupValue, groupLabel, travelLabel, rating, escape, dateToday, weekDates, isThisWeek, dateLabel, bookingEnd, roomWindows, roomAvailableDuring, roomHasAmenity, roomMatches, available, meetingReady };
 })();

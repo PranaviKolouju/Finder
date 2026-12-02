@@ -10,7 +10,7 @@
         <form id="reservation-form" data-place="${p.id}" novalidate>
           <div class="room-filter-grid">
             ${weekPicker(draft.date, 'Meeting Date', false)}
-            <fieldset><legend>Meeting time</legend><div class="time-fields">${Finder.timePicker.render('start', 'Start', draft.start || '', 'booking', true, Finder.domain.reservationTimes(p, 'start'))}${Finder.timePicker.render('end', 'End', draft.end || '', 'booking', true, Finder.domain.reservationTimes(p, 'end', draft.start))}</div></fieldset>
+            <fieldset><legend>Meeting time</legend><div class="time-fields">${Finder.timePicker.render('start', 'Start', draft.start || '', 'booking', true, Finder.domain.reservationTimes(p, 'start', '', draft.date))}${Finder.timePicker.render('end', 'End', draft.end || '', 'booking', true, Finder.domain.reservationTimes(p, 'end', draft.start, draft.date))}</div></fieldset>
           </div>
           <div id="room-refinements" class="room-filter-grid" ${ready ? '' : 'hidden'}>
             <label class="room-group-label">Group size<select name="group">${Finder.domain.groupOptions.map(([value]) => `<option value="${value}" ${Finder.domain.groupValue(draft.group) === value ? 'selected' : ''}>${Finder.domain.groupLabel(value)}</option>`).join('')}</select></label>

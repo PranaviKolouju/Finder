@@ -3,7 +3,7 @@ Finder.timePicker = (() => {
   const values = Array.from({ length: 48 }, (_, index) => `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
   let active = null;
 
-  function render(name, label, value = '', scope = 'filters', required = false, options = values) {
+  function render(name, label, value = '', scope = 'filters', required = false, options = choices(name, {})) {
     const id = `${scope}-${name}-time`;
     return `<div class="time-picker" data-name="${name}">
       <span id="${id}-label" class="time-field-label">${label}</span>
@@ -18,6 +18,26 @@ Finder.timePicker = (() => {
     </div>`;
   }
 
+  function choices(name, criteria, place = null) {
+    return place ? Finder.domain.reservationTimes(place, name, criteria.start, criteria.date)
+      : values.filter(time => Finder.domain.timeNotPassed(time, criteria.date));
+  }
+
+  function sync(form, criteria, place = null) {
+    for (const name of ['start', 'end']) {
+      const options = choices(name, criteria, place);
+      if (criteria[name] && !options.includes(criteria[name])) criteria[name] = '';
+      const picker = form.querySelector(`.time-picker[data-name="${name}"]`);
+      const current = [...picker.querySelectorAll('[data-time-value]')].map(option => option.dataset.timeValue).filter(Boolean);
+      if (current.join(',') !== options.join(',') || picker.querySelector('input').value !== (criteria[name] || '')) {
+        const focused = picker.contains(document.activeElement);
+        if (active === picker) close();
+        picker.outerHTML = render(name, name === 'start' ? 'Start' : 'End', criteria[name] || '', place ? 'booking' : 'filters', Boolean(place), options);
+        if (focused) form.querySelector(`.time-picker[data-name="${name}"] .time-trigger`).focus({ preventScroll: true });
+      }
+    }
+  }
+
   function close(restoreFocus = false) {
     if (!active) return;
     const picker = active;
@@ -29,6 +49,9 @@ Finder.timePicker = (() => {
 
   function open(picker) {
     close();
+    const form = picker.closest('form'), name = picker.dataset.name;
+    picker.dispatchEvent(new Event('time-picker-open', { bubbles: true }));
+    picker = form.querySelector(`.time-picker[data-name="${name}"]`);
     active = picker;
     const trigger = picker.querySelector('.time-trigger');
     const menu = picker.querySelector('.time-menu');
@@ -45,7 +68,7 @@ Finder.timePicker = (() => {
     trigger.setAttribute('aria-expanded', 'true');
     const selected = picker.querySelector('input').value;
     const preferred = selected || (picker.dataset.name === 'end' ? picker.closest('form')?.querySelector('[name="start"]')?.value : '') || '08:00';
-    const option = [...menu.querySelectorAll('[role="option"]')].find(item => item.dataset.timeValue === preferred) || menu.querySelector('[role="option"]');
+    const option = [...menu.querySelectorAll('[role="option"]')].find(item => item.dataset.timeValue === preferred) || menu.querySelector('[data-time-value]:not(.time-clear)') || menu.querySelector('[role="option"]');
     option.focus({ preventScroll: true });
     option.scrollIntoView({ block: 'nearest' });
   }
@@ -107,5 +130,5 @@ Finder.timePicker = (() => {
     window.addEventListener('resize', () => close());
   }
 
-  return { render, init, close, values };
+  return { render, init, close, values, choices, sync };
 })();
